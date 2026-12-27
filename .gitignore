@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build outputs
+.next/
+out/
+dist/
+*.tsbuildinfo
+
+# Environment & Secrets
+.env
+.env.local
+.env.production
+.env.development
+*.pem
+*.key
+*.crt
+infrastructure/mongodb/mongo-keyfile
+infrastructure/nginx/ssl/
+
+# Runtime Storage & Backups
+storage/*
+!storage/.gitkeep
+!storage/public/.gitkeep
+!storage/private/.gitkeep
+backups/
+*.tar.gz.enc
+*.archive.gz
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

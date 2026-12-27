@@ -1,0 +1,17 @@
+services:
+  rentsathi-mongodb:
+    image: mongo:7.0.16
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongodb_dev:/data/db
+    command: ["--replSet", "rs0"]
+
+  rentsathi-redis:
+    image: redis:7.4.2-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+    command: ["redis-server", "--maxmemory-policy", "noeviction"]
+
+volumes:
+  mongodb_dev:

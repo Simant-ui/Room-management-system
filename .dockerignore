@@ -1,0 +1,17 @@
+node_modules
+.next
+dist
+storage
+backups
+logs
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+infrastructure/nginx/ssl
+infrastructure/mongodb/mongo-keyfile
+README.md
+docs
+tests
+.github

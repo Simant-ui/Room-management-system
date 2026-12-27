@@ -1,0 +1,208 @@
+# Production Docker Compose for RentSathi Self-Hosted Ubuntu VPS
+# Usage: docker compose -f docker-compose.prod.yml up -d --build
+# Only Nginx exposes public ports 80 and 443. MongoDB, Redis, App, and Worker remain private.
+
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  rentsathi-mongodb:
+    image: mongo:7.0.16
+    container_name: rentsathi-mongodb
+    restart: unless-stopped
+    command: ["--replSet", "${MONGODB_REPLICA_SET:-rs0}", "--bind_ip_all", "--auth", "--keyFile", "/etc/mongo-keyfile"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD}
+      MONGO_INITDB_DATABASE: ${MONGODB_DATABASE:-rentsathi}
+      TZ: ${TZ:-Asia/Kathmandu}
+    volumes:
+      - mongodb_data:/data/db
+      - ./infrastructure/mongodb/mongo-keyfile:/etc/mongo-keyfile:ro
+    networks:
+      - rentsathi_internal
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet -u $$MONGO_INITDB_ROOT_USERNAME -p $$MONGO_INITDB_ROOT_PASSWORD --authenticationDatabase admin --eval 'db.adminCommand({ ping: 1 }).ok' | grep 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 1536M
+    logging: *default-logging
+
+  rentsathi-mongo-init:
+    image: mongo:7.0.16
+    container_name: rentsathi-mongo-init
+    restart: "no"
+    depends_on:
+      rentsathi-mongodb:
+        condition: service_healthy
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD}
+      MONGODB_DATABASE: ${MONGODB_DATABASE:-rentsathi}
+      MONGODB_APP_USERNAME: ${MONGODB_APP_USERNAME}
+      MONGODB_APP_PASSWORD: ${MONGODB_APP_PASSWORD}
+      MONGODB_REPLICA_SET: ${MONGODB_REPLICA_SET:-rs0}
+    volumes:
+      - ./infrastructure/mongodb/init-replica.sh:/init-replica.sh:ro
+    entrypoint: ["bash", "/init-replica.sh"]
+    networks:
+      - rentsathi_internal
+    logging: *default-logging
+
+  rentsathi-redis:
+    image: redis:7.4.2-alpine
+    container_name: rentsathi-redis
+    restart: unless-stopped
+    command:
+      - redis-server
+      - /usr/local/etc/redis/redis.conf
+      - --requirepass
+      - ${REDIS_PASSWORD}
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      TZ: ${TZ:-Asia/Kathmandu}
+    volumes:
+      - redis_data:/data
+      - ./infrastructure/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    networks:
+      - rentsathi_internal
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a $$REDIS_PASSWORD ping | grep PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    logging: *default-logging
+
+  rentsathi-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: rentsathi-app
+    restart: unless-stopped
+    depends_on:
+      rentsathi-mongo-init:
+        condition: service_completed_successfully
+      rentsathi-redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      STORAGE_PATH: /app/storage
+    volumes:
+      - ./storage:/app/storage
+    networks:
+      - rentsathi_internal
+      - rentsathi_edge
+    expose:
+      - "3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
+    deploy:
+      resources:
+        limits:
+          memory: 1024M
+    logging: *default-logging
+
+  rentsathi-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    container_name: rentsathi-worker
+    restart: unless-stopped
+    depends_on:
+      rentsathi-mongo-init:
+        condition: service_completed_successfully
+      rentsathi-redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      STORAGE_PATH: /app/storage
+    volumes:
+      - ./storage:/app/storage
+    networks:
+      - rentsathi_internal
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+    logging: *default-logging
+
+  rentsathi-nginx:
+    image: nginx:1.27.3-alpine
+    container_name: rentsathi-nginx
+    restart: unless-stopped
+    depends_on:
+      rentsathi-app:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infrastructure/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./infrastructure/nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./infrastructure/nginx/ssl:/etc/nginx/ssl:ro
+      - nginx_logs:/var/log/nginx
+    networks:
+      - rentsathi_edge
+    healthcheck:
+      test: ["CMD-SHELL", "nginx -t >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    logging: *default-logging
+
+  rentsathi-backup:
+    image: mongo:7.0.16
+    container_name: rentsathi-backup
+    restart: unless-stopped
+    depends_on:
+      rentsathi-mongodb:
+        condition: service_healthy
+    env_file:
+      - .env
+    volumes:
+      - ./storage:/app/storage:ro
+      - ./backups:/backups
+      - ./infrastructure/backup/backup-daemon.sh:/backup-daemon.sh:ro
+    entrypoint: ["bash", "/backup-daemon.sh"]
+    networks:
+      - rentsathi_internal
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    logging: *default-logging
+
+volumes:
+  mongodb_data:
+  redis_data:
+  nginx_logs:
+
+networks:
+  rentsathi_internal:
+    internal: true
+  rentsathi_edge:
+    driver: bridge

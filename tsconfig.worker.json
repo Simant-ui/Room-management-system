@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "moduleResolution": "node",
+    "outDir": "./dist",
+    "rootDir": ".",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+    "baseUrl": "."
+  },
+  "include": ["workers/**/*.ts", "src/models/**/*.ts", "src/lib/**/*.ts", "src/services/**/*.ts", "src/utils/**/*.ts", "src/types/**/*.ts"],
+  "exclude": ["node_modules", ".next", "dist"]
+}
