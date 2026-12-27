@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import mongoose, { Types } from "mongoose";
-import { LedgerEntry } from "@/models/LedgerEntry";
+import { LedgerEntry } from "../models/LedgerEntry";
 
 interface JournalLine {
   accountCode: string;
