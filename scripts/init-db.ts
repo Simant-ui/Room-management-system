@@ -21,6 +21,9 @@ import { SupportTicket } from "../src/models/SupportTicket";
 import { SubscriptionPlan } from "../src/models/SubscriptionPlan";
 import { PropertyAsset } from "../src/models/PropertyAsset";
 import { Vendor } from "../src/models/Vendor";
+import { OtpChallenge } from "../src/models/OtpChallenge";
+import { RegistrationCode } from "../src/models/RegistrationCode";
+import { OwnerApplication } from "../src/models/OwnerApplication";
 
 async function main() {
   console.log("[init-db] Connecting to MongoDB and ensuring indexes...");
@@ -49,6 +52,9 @@ async function main() {
     SubscriptionPlan.syncIndexes(),
     PropertyAsset.syncIndexes(),
     Vendor.syncIndexes(),
+    OtpChallenge.syncIndexes(),
+    RegistrationCode.syncIndexes(),
+    OwnerApplication.syncIndexes(),
   ]);
 
   console.log("[init-db] All collection indexes synchronized safely (no existing data deleted).");

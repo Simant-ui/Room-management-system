@@ -30,6 +30,8 @@ const ADMIN_NAV = [
   {
     label: "USER & PROPERTY",
     items: [
+      { href: "/admin/applications", label: "Owner Applications", icon: ShieldCheck },
+      { href: "/admin/registration-codes", label: "Registration Codes", icon: Package },
       { href: "/admin/users", label: "Users & Owners", icon: Users },
       { href: "/admin/properties", label: "All Properties", icon: Building2 },
     ],

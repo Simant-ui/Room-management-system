@@ -168,7 +168,7 @@ export default function HomePage() {
           <div className="flex gap-6">
             <Link href="/marketplace" className="hover:text-white">Marketplace</Link>
             <Link href="/help" className="hover:text-white">Help Center</Link>
-            <Link href="/admin" className="hover:text-white">Super Admin</Link>
+            <Link href="/login" className="hover:text-white">Login</Link>
           </div>
         </div>
       </footer>

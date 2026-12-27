@@ -9,7 +9,6 @@ import {
   SESSION_COOKIE_NAME,
   ADMIN_SESSION_COOKIE_NAME,
 } from "@/lib/auth";
-import { loginSchema } from "@/lib/billing";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
@@ -21,18 +20,30 @@ export async function POST(req: Request) {
 
   try {
     const body = await req.json();
-    const parsed = loginSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json({ error: "Invalid email or password format" }, { status: 400 });
+    const identifier = String(body.email || body.username || "").trim();
+    const password = String(body.password || "");
+    if (!identifier || !password) {
+      return NextResponse.json({ error: "Please enter your email/username and password." }, { status: 400 });
     }
 
     await connectDB();
-    const user = await User.findOne({ email: parsed.data.email.toLowerCase(), isActive: true }).select(
-      "+passwordHash"
-    );
+    const user = await User.findOne({
+      isActive: true,
+      $or: [
+        { email: identifier.toLowerCase() },
+        { username: identifier.toUpperCase() },
+      ],
+    }).select("+passwordHash");
 
-    if (!user || !(await verifyPassword(parsed.data.password, user.passwordHash))) {
+    if (!user || !(await verifyPassword(password, user.passwordHash))) {
       return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
+    }
+
+    if (user.mustChangePassword && user.temporaryCredentialExpiresAt && user.temporaryCredentialExpiresAt.getTime() < Date.now()) {
+      return NextResponse.json(
+        { error: "Your temporary password has expired. Please contact RentSathi support for a new credential." },
+        { status: 403 }
+      );
     }
 
     user.lastLoginAt = new Date();
@@ -65,11 +76,21 @@ export async function POST(req: Request) {
     );
 
     const cookieName = isSuperAdmin ? ADMIN_SESSION_COOKIE_NAME : SESSION_COOKIE_NAME;
+    const redirectTo = user.mustChangePassword
+      ? "/change-password"
+      : isSuperAdmin
+        ? "/admin"
+        : user.role === "TENANT"
+          ? "/tenant"
+          : "/dashboard";
     const res = NextResponse.json({
+      redirectTo,
+      mustChangePassword: Boolean(user.mustChangePassword),
       user: {
         id: String(user._id),
         name: user.name,
         email: user.email,
+        username: user.username,
         role: user.role,
         organizationId: user.organizationId ? String(user.organizationId) : undefined,
       },
