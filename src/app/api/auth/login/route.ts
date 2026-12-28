@@ -112,7 +112,9 @@ export async function POST(req: Request) {
         organizationId: user.organizationId ? String(user.organizationId) : undefined,
       },
     });
-    res.cookies.set(cookieName, token, buildSessionCookieOptions(process.env.NODE_ENV === "production", maxAge));
+    const forwardedProto = req.headers.get("x-forwarded-proto") || "";
+    const isHttps = forwardedProto.includes("https") || req.url.startsWith("https://");
+    res.cookies.set(cookieName, token, buildSessionCookieOptions(isHttps, maxAge));
     return res;
   } catch (err) {
     console.error("[Login]", err);
