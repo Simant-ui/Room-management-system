@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "RentSathi — Manage Your Properties. Simplify Your Rentals.",
+  title: "RentSathi — Your Properties. Your Tenants. One Powerful Platform.",
   description:
-    "Enterprise rent management, property accounting, automated billing, electricity tracking, Fonepay payments, and tenant portal built for Nepal.",
+    "Smart rental management and property accounting built for Nepal. Manage properties, automate monthly rent & electricity bills, collect rent directly via Fonepay, and organize your finances.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

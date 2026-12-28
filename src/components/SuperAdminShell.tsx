@@ -25,7 +25,7 @@ import {
 const ADMIN_NAV = [
   {
     label: "OVERVIEW",
-    items: [{ href: "/admin", label: "Dashboard", icon: LayoutDashboard }],
+    items: [{ href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard }],
   },
   {
     label: "USER & PROPERTY",
@@ -34,6 +34,7 @@ const ADMIN_NAV = [
       { href: "/admin/registration-codes", label: "Registration Codes", icon: Package },
       { href: "/admin/users", label: "Users & Owners", icon: Users },
       { href: "/admin/properties", label: "All Properties", icon: Building2 },
+      { href: "/admin/marketplace", label: "Marketplace Control", icon: ShieldCheck },
     ],
   },
   {

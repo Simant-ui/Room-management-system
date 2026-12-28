@@ -36,7 +36,24 @@ export async function POST(req: Request) {
     }).select("+passwordHash");
 
     if (!user || !(await verifyPassword(password, user.passwordHash))) {
-      return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
+      return NextResponse.json({ error: "Invalid username or password." }, { status: 401 });
+    }
+
+    const expectedRole = body.expectedRole ? String(body.expectedRole).toUpperCase() : "";
+    if (expectedRole === "SUPER_ADMIN" && user.role !== "SUPER_ADMIN") {
+      return NextResponse.json({ error: "Invalid username or password." }, { status: 401 });
+    }
+    if (expectedRole === "OWNER" && !["OWNER", "MANAGER"].includes(user.role)) {
+      return NextResponse.json(
+        { error: "This account is not a Property Owner account. Please use the correct login page." },
+        { status: 403 }
+      );
+    }
+    if (expectedRole === "TENANT" && user.role !== "TENANT") {
+      return NextResponse.json(
+        { error: "This account is not a Tenant account. Please use Property Owner Login." },
+        { status: 403 }
+      );
     }
 
     if (user.mustChangePassword && user.temporaryCredentialExpiresAt && user.temporaryCredentialExpiresAt.getTime() < Date.now()) {
@@ -79,10 +96,10 @@ export async function POST(req: Request) {
     const redirectTo = user.mustChangePassword
       ? "/change-password"
       : isSuperAdmin
-        ? "/admin"
+        ? "/admin/dashboard"
         : user.role === "TENANT"
-          ? "/tenant"
-          : "/dashboard";
+          ? "/tenant/dashboard"
+          : "/owner/dashboard";
     const res = NextResponse.json({
       redirectTo,
       mustChangePassword: Boolean(user.mustChangePassword),
@@ -101,6 +118,18 @@ export async function POST(req: Request) {
     console.error("[Login]", err);
     const msg = err instanceof Error ? err.message : "";
     if (
+      msg.includes("Could not connect to any servers") ||
+      msg.includes("whitelist")
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Database is unreachable from this network. If using MongoDB Atlas locally, add your current IP in Atlas Network Access.",
+        },
+        { status: 503 }
+      );
+    }
+    if (
       msg.includes("ECONNREFUSED") ||
       msg.includes("Server selection timed out") ||
       msg.includes("buffering timed out") ||
@@ -112,7 +141,7 @@ export async function POST(req: Request) {
     ) {
       return NextResponse.json(
         {
-          error: `MongoDB connection error: ${msg.slice(0, 140)}`,
+          error: "Database service is temporarily unavailable. Please try again in a moment.",
         },
         { status: 503 }
       );

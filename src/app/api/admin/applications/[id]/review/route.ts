@@ -4,11 +4,10 @@ import { z } from "zod";
 import { getAdminSession, hashPassword } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import { OwnerApplication } from "@/models/OwnerApplication";
-import { RegistrationCode } from "@/models/RegistrationCode";
 import { Organization } from "@/models/Organization";
 import { User } from "@/models/User";
 import { AuditLog } from "@/models/AuditLog";
-import { generateOwnerUsername, generateTempPassword } from "@/lib/credentials";
+import { generateTempPassword } from "@/lib/credentials";
 import { sendMail, buildBrandedEmailHtml } from "@/lib/email";
 
 const reviewSchema = z.object({
@@ -70,8 +69,8 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     return NextResponse.json({ ok: true, status: "REJECTED" });
   }
 
-  // APPROVE: atomically create Org, User (unique username + CSPRNG temp password), Subscription/Trial
-  const username = generateOwnerUsername();
+  // APPROVE: atomically create Org, User (registered email as username + CSPRNG temp password), Subscription/Trial
+  const username = application.email.toLowerCase().trim();
   const tempPassword = generateTempPassword(16);
   const passwordHash = await hashPassword(tempPassword);
   const now = new Date();
@@ -79,7 +78,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     ? undefined
     : new Date(now.getTime() + (parsed.data.trialDays || 30) * 86400000);
 
-  const existingUser = await User.findOne({ email: application.email }).lean();
+  const existingUser = await User.findOne({ email: username }).lean();
   if (existingUser) {
     return NextResponse.json({ error: "A user account with this email already exists." }, { status: 409 });
   }
@@ -105,23 +104,16 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
   const user = await User.create({
     name: application.fullName,
     username,
-    email: application.email,
+    email: username,
     phone: application.phone,
     passwordHash,
     role: "OWNER",
     organizationId: org._id,
     isActive: true,
     mustChangePassword: true,
-    temporaryCredentialExpiresAt: new Date(now.getTime() + 7 * 86400000), // 7-day validity
+    temporaryCredentialExpiresAt: new Date(now.getTime() + 24 * 3600 * 1000), // 24-hour validity
     emailVerifiedAt: application.emailVerified ? now : undefined,
   });
-
-  if (application.registrationCode) {
-    await RegistrationCode.updateOne(
-      { code: application.registrationCode, usedCount: { $lt: 500 } },
-      { $inc: { usedCount: 1 } }
-    );
-  }
 
   application.status = "APPROVED";
   application.reviewedBy = new mongoose.Types.ObjectId(admin.userId);
@@ -140,21 +132,23 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     metadata: { username, plan: parsed.data.plan, trialDays: parsed.data.trialDays, isLifetime: parsed.data.isLifetime },
   });
 
-  const loginUrl = `${process.env.APP_URL || "https://rms.jazclothing.com"}/login`;
+  const loginUrl = `${process.env.APP_URL || "https://rms.jazclothing.com"}/owner/login`;
   const emailResult = await sendMail({
     to: application.email,
     subject: "Congratulations! Your RentSathi Owner Account Has Been Approved",
     html: buildBrandedEmailHtml(
-      "Welcome to RentSathi!",
+      "Congratulations! Your Account Is Approved",
       `<p style="font-size:14px;">Dear ${application.fullName},</p>
-       <p style="font-size:14px;">Congratulations! Your RentSathi property owner registration application has been reviewed and approved.</p>
+       <p style="font-size:14px;">Congratulations! Your RentSathi property owner registration application has been successfully reviewed and approved.</p>
        <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:16px;margin:16px 0;font-size:13px;">
          <p style="margin:4px 0;"><strong>Username:</strong> <code>${username}</code></p>
          <p style="margin:4px 0;"><strong>Temporary Password:</strong> <code>${tempPassword}</code></p>
+         <p style="margin:4px 0;"><strong>Account Status:</strong> Active</p>
          <p style="margin:4px 0;"><strong>Subscription Plan:</strong> ${parsed.data.plan}</p>
-         <p style="margin:4px 0;"><strong>Access Expiry:</strong> ${parsed.data.isLifetime ? "Lifetime Access — No Scheduled Expiry" : expiresAt?.toISOString().slice(0, 10)}</p>
+         <p style="margin:4px 0;"><strong>Access Start Date:</strong> ${now.toISOString().slice(0, 10)}</p>
+         <p style="margin:4px 0;"><strong>Access Expiry Date:</strong> ${parsed.data.isLifetime ? "Lifetime Access" : expiresAt?.toISOString().slice(0, 10)}</p>
        </div>
-       <p style="font-size:13px;color:#DC2626;"><strong>Security Notice:</strong> You must change this temporary password immediately after your first login.</p>
+       <p style="font-size:13px;color:#DC2626;"><strong>Security Notice:</strong> For your security, you must change your temporary password immediately after your first successful login. After changing your password, please log in again using your registered email address and your new password.</p>
        <p style="margin-top:20px;"><a href="${loginUrl}" style="background:#0F766E;color:#FFFFFF;padding:10px 20px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px;">Login to RentSathi</a></p>`
     ),
   });

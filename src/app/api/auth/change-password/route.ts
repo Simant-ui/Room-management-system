@@ -4,9 +4,8 @@ import {
   getSession,
   verifyPassword,
   hashPassword,
-  signSessionToken,
-  buildSessionCookieOptions,
   SESSION_COOKIE_NAME,
+  ADMIN_SESSION_COOKIE_NAME,
 } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import { User } from "@/models/User";
@@ -25,21 +24,31 @@ export async function POST(req: Request) {
 
   const parsed = changeSchema.safeParse(await req.json());
   if (!parsed.success) {
-    return NextResponse.json({ error: "Password must be at least 8 characters." }, { status: 400 });
+    return NextResponse.json({ error: "New password must be at least 8 characters." }, { status: 400 });
   }
   if (parsed.data.newPassword !== parsed.data.confirmPassword) {
     return NextResponse.json({ error: "New password and confirmation do not match." }, { status: 400 });
   }
   if (parsed.data.newPassword === parsed.data.currentPassword) {
-    return NextResponse.json({ error: "New password must be different from your temporary password." }, { status: 400 });
+    return NextResponse.json(
+      { error: "New password must be different from your current password." },
+      { status: 400 }
+    );
   }
 
   await connectDB();
   const user = await User.findById(session.userId).select("+passwordHash");
   if (!user) return NextResponse.json({ error: "Account not found." }, { status: 404 });
 
-  if (user.temporaryCredentialExpiresAt && user.temporaryCredentialExpiresAt.getTime() < Date.now() && user.mustChangePassword) {
-    return NextResponse.json({ error: "Temporary password has expired. Contact RentSathi Support." }, { status: 403 });
+  if (
+    user.temporaryCredentialExpiresAt &&
+    user.temporaryCredentialExpiresAt.getTime() < Date.now() &&
+    user.mustChangePassword
+  ) {
+    return NextResponse.json(
+      { error: "Your temporary password has expired. Please contact RentSathi Support." },
+      { status: 403 }
+    );
   }
 
   const ok = await verifyPassword(parsed.data.currentPassword, user.passwordHash);
@@ -64,30 +73,35 @@ export async function POST(req: Request) {
 
   await sendMail({
     to: user.email,
-    subject: "RentSathi — Password Changed Successfully",
+    subject: "RentSathi — Your Password Has Been Changed Successfully",
     html: buildBrandedEmailHtml(
-      "Password Updated",
+      "Password Changed Successfully",
       `<p style="font-size:14px;">Dear ${user.name},</p>
-       <p style="font-size:14px;">Your RentSathi account password was updated successfully. If this was not you, contact support immediately.</p>`
+       <p style="font-size:14px;">Your RentSathi account password has been changed successfully.</p>
+       <p style="font-size:14px;">You can now sign in using your registered email address and your new password.</p>
+       <p style="font-size:12px;color:#64748B;">If you did not perform this action, please contact RentSathi support immediately.</p>`
     ),
   });
 
-  const maxAge = Number(process.env.SESSION_MAX_AGE_SECONDS || 604800);
-  const newToken = await signSessionToken(
-    {
-      userId: String(user._id),
-      email: user.email,
-      name: user.name,
-      role: user.role,
-      organizationId: user.organizationId ? String(user.organizationId) : undefined,
-    },
-    maxAge
-  );
+  // Mandatory security requirement: revoke active session and force re-login with new password
+  const loginRedirect =
+    user.role === "TENANT" ? "/tenant/login?passwordChanged=1" : "/owner/login?passwordChanged=1";
 
   const res = NextResponse.json({
     ok: true,
-    redirectTo: user.role === "TENANT" ? "/tenant" : "/dashboard",
+    redirectTo: loginRedirect,
+    message:
+      "Your password has been changed successfully. Please sign in again using your registered email address and new password.",
   });
-  res.cookies.set(SESSION_COOKIE_NAME, newToken, buildSessionCookieOptions(process.env.NODE_ENV === "production", maxAge));
+
+  const cookieClearOpts = {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax" as const,
+    path: "/",
+    maxAge: 0,
+  };
+  res.cookies.set(SESSION_COOKIE_NAME, "", cookieClearOpts);
+  res.cookies.set(ADMIN_SESSION_COOKIE_NAME, "", cookieClearOpts);
   return res;
 }

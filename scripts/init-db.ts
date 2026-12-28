@@ -24,6 +24,13 @@ import { Vendor } from "../src/models/Vendor";
 import { OtpChallenge } from "../src/models/OtpChallenge";
 import { RegistrationCode } from "../src/models/RegistrationCode";
 import { OwnerApplication } from "../src/models/OwnerApplication";
+import { ListingInquiry } from "../src/models/ListingInquiry";
+import { MarketplaceListing } from "../src/models/MarketplaceListing";
+import { MarketplaceSettings } from "../src/models/MarketplaceSettings";
+import { ListingVisitRequest } from "../src/models/ListingVisitRequest";
+import { RentalApplication } from "../src/models/RentalApplication";
+import { ListingReport } from "../src/models/ListingReport";
+import { TenantBusiness } from "../src/models/TenantBusiness";
 
 async function main() {
   console.log("[init-db] Connecting to MongoDB and ensuring indexes...");
@@ -55,6 +62,13 @@ async function main() {
     OtpChallenge.syncIndexes(),
     RegistrationCode.syncIndexes(),
     OwnerApplication.syncIndexes(),
+    ListingInquiry.syncIndexes(),
+    MarketplaceListing.syncIndexes(),
+    MarketplaceSettings.syncIndexes(),
+    ListingVisitRequest.syncIndexes(),
+    RentalApplication.syncIndexes(),
+    ListingReport.syncIndexes(),
+    TenantBusiness.syncIndexes(),
   ]);
 
   console.log("[init-db] All collection indexes synchronized safely (no existing data deleted).");

@@ -2,29 +2,56 @@ import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { Invoice } from "@/models/Invoice";
+import { Tenant } from "@/models/Tenant";
 import { Organization } from "@/models/Organization";
 import { generateInvoicePdf } from "@/lib/pdf";
 import { getStorageProvider } from "@/lib/storage";
 
-export async function GET(_req: Request, context: { params: Promise<{ id: string }> }) {
+export async function GET(req: Request, context: { params: Promise<{ id: string }> }) {
   const session = await getSession();
-  if (!session || !session.organizationId) {
+  if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const { id } = await context.params;
   await connectDB();
 
-  const invoice = await Invoice.findOne({ _id: id, organizationId: session.organizationId })
-    .populate("tenantId", "fullName unitNumber")
-    .populate("propertyId", "name")
-    .lean();
+  let invoice = null;
+
+  if (session.role === "TENANT") {
+    // Strict tenant-level authorization across multiple organizations
+    const rentals = await Tenant.find({
+      $or: [{ userId: session.userId }, { email: session.email.toLowerCase() }],
+    })
+      .select("_id")
+      .lean();
+    const tenantIds = rentals.map((r) => r._id);
+    if (tenantIds.length === 0) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    invoice = await Invoice.findOne({
+      _id: id,
+      tenantId: { $in: tenantIds },
+      status: { $nin: ["DRAFT"] },
+    })
+      .populate("tenantId", "fullName unitNumber")
+      .populate("propertyId", "name")
+      .lean();
+  } else if (session.organizationId) {
+    invoice = await Invoice.findOne({ _id: id, organizationId: session.organizationId })
+      .populate("tenantId", "fullName unitNumber")
+      .populate("propertyId", "name")
+      .lean();
+  } else {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
 
   if (!invoice) {
     return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
   }
 
-  const org = await Organization.findById(session.organizationId).select("name").lean();
+  const orgId = String(invoice.organizationId);
+  const org = await Organization.findById(orgId).select("name").lean();
   const tenant = invoice.tenantId as unknown as { fullName: string; unitNumber: string };
   const property = invoice.propertyId as unknown as { name: string };
 
@@ -46,13 +73,13 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
     status: invoice.status,
   });
 
-  // Persist PDF to private VPS storage asynchronously if not saved yet
+  // Persist PDF to private storage asynchronously if not saved yet
   if (!invoice.pdfStorageKey) {
     try {
       const storage = getStorageProvider();
       const stored = await storage.put(
         "private/invoices",
-        session.organizationId,
+        orgId,
         `${invoice.invoiceNumber}.pdf`,
         Buffer.from(pdfBytes),
         "application/pdf"
@@ -63,11 +90,14 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
     }
   }
 
+  const { searchParams } = new URL(req.url);
+  const disposition = searchParams.get("inline") === "1" ? "inline" : "attachment";
+
   return new NextResponse(Buffer.from(pdfBytes), {
     status: 200,
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="${invoice.invoiceNumber}.pdf"`,
+      "Content-Disposition": `${disposition}; filename="${invoice.invoiceNumber}.pdf"`,
       "Cache-Control": "private, no-store",
     },
   });

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getSession } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import { Invoice } from "@/models/Invoice";
+import { Tenant } from "@/models/Tenant";
 import { PaymentVerification } from "@/models/PaymentVerification";
 import { AuditLog } from "@/models/AuditLog";
 import { resolveFonepayConfigForProperty } from "@/services/paymentConfig";
@@ -17,28 +18,54 @@ const proofSchema = z.object({
 
 export async function POST(req: Request) {
   const session = await getSession();
-  if (!session || !session.organizationId) {
+  if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const parsed = proofSchema.safeParse(await req.json());
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid payment proof", details: parsed.error.flatten() }, { status: 400 });
+    return NextResponse.json(
+      { error: "Please enter a valid payment amount and transaction reference." },
+      { status: 400 }
+    );
   }
 
   await connectDB();
-  const invoice = await Invoice.findOne({
-    _id: parsed.data.invoiceId,
-    organizationId: session.organizationId,
-  }).lean();
+
+  let invoice = null;
+  if (session.role === "TENANT") {
+    const rentals = await Tenant.find({
+      $or: [{ userId: session.userId }, { email: session.email.toLowerCase() }],
+    })
+      .select("_id")
+      .lean();
+    const tenantIds = rentals.map((r) => r._id);
+    if (tenantIds.length === 0) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    invoice = await Invoice.findOne({
+      _id: parsed.data.invoiceId,
+      tenantId: { $in: tenantIds },
+      status: { $nin: ["DRAFT", "VOID"] },
+    }).lean();
+  } else if (session.organizationId) {
+    invoice = await Invoice.findOne({
+      _id: parsed.data.invoiceId,
+      organizationId: session.organizationId,
+    }).lean();
+  } else {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
 
   if (!invoice) {
     return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
   }
 
-  // Prevent reusing an already-approved bank transaction reference within the org
+  const invoiceOrgId = String(invoice.organizationId);
+
+  // Prevent reusing an already-approved bank transaction reference within the owner's organization
   const alreadyApproved = await PaymentVerification.exists({
-    organizationId: session.organizationId,
+    organizationId: invoiceOrgId,
     transactionReference: parsed.data.transactionReference.trim(),
     status: "APPROVED",
   });
@@ -50,14 +77,14 @@ export async function POST(req: Request) {
   }
 
   const gw = await resolveFonepayConfigForProperty(
-    session.organizationId,
+    invoiceOrgId,
     String(invoice.propertyId),
     false
   );
 
   // Never auto-mark static QR payment as paid based only on a screenshot!
   const verification = await PaymentVerification.create({
-    organizationId: session.organizationId,
+    organizationId: invoiceOrgId,
     propertyId: invoice.propertyId,
     invoiceId: invoice._id,
     tenantId: invoice.tenantId,
@@ -72,7 +99,7 @@ export async function POST(req: Request) {
   });
 
   await AuditLog.create({
-    organizationId: session.organizationId,
+    organizationId: invoiceOrgId,
     actorId: session.userId,
     actorEmail: session.email,
     action: "STATIC_PAYMENT_PROOF_SUBMITTED",

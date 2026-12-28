@@ -4,7 +4,6 @@ import { z } from "zod";
 import { connectDB } from "@/lib/db";
 import { OtpChallenge } from "@/models/OtpChallenge";
 import { OwnerApplication } from "@/models/OwnerApplication";
-import { RegistrationCode } from "@/models/RegistrationCode";
 import { sendMail, buildBrandedEmailHtml } from "@/lib/email";
 
 const appSchema = z.object({
@@ -21,13 +20,15 @@ const appSchema = z.object({
   propertyName: z.string().max(120).optional(),
   propertyType: z.string().default("APARTMENT"),
   estimatedUnits: z.coerce.number().int().min(1).default(1),
-  registrationCode: z.string().max(40).optional(),
 });
 
 export async function POST(req: Request) {
   const parsed = appSchema.safeParse(await req.json());
   if (!parsed.success) {
-    return NextResponse.json({ error: "Please check all required fields.", details: parsed.error.flatten() }, { status: 400 });
+    return NextResponse.json(
+      { error: "Please check all required fields.", details: parsed.error.flatten() },
+      { status: 400 }
+    );
   }
 
   const email = parsed.data.email.toLowerCase().trim();
@@ -57,22 +58,6 @@ export async function POST(req: Request) {
     );
   }
 
-  // Validate registration code if supplied
-  let cleanCode: string | undefined;
-  if (parsed.data.registrationCode?.trim()) {
-    cleanCode = parsed.data.registrationCode.trim().toUpperCase();
-    const codeDoc = await RegistrationCode.findOne({ code: cleanCode, isActive: true });
-    if (!codeDoc) {
-      return NextResponse.json({ error: "Invalid or revoked registration code." }, { status: 400 });
-    }
-    if (codeDoc.expiresAt && codeDoc.expiresAt.getTime() < Date.now()) {
-      return NextResponse.json({ error: "Registration code has expired." }, { status: 400 });
-    }
-    if (codeDoc.usedCount >= codeDoc.maxUses) {
-      return NextResponse.json({ error: "Registration code usage limit has been reached." }, { status: 400 });
-    }
-  }
-
   // Consume OTP single-use
   verifiedOtp.usedAt = new Date();
   await verifiedOtp.save();
@@ -94,7 +79,6 @@ export async function POST(req: Request) {
     propertyType: parsed.data.propertyType,
     estimatedUnits: parsed.data.estimatedUnits,
     emailVerified: true,
-    registrationCode: cleanCode,
     status: "PENDING_APPROVAL",
   });
 
@@ -104,7 +88,7 @@ export async function POST(req: Request) {
     html: buildBrandedEmailHtml(
       "Application Submitted Successfully",
       `<p style="font-size:14px;">Dear ${parsed.data.fullName},</p>
-       <p style="font-size:14px;">Your registration application (<strong>${applicationNumber}</strong>) has been submitted successfully. Our administration team will review your information. You will receive an email once your application is approved.</p>`
+       <p style="font-size:14px;">Your email has been successfully verified and your registration application (<strong>${applicationNumber}</strong>) has been submitted. Our administration team will review your application. You will receive your login credentials by email once your account is approved.</p>`
     ),
   });
 
@@ -112,8 +96,9 @@ export async function POST(req: Request) {
     {
       ok: true,
       applicationNumber: application.applicationNumber,
+      submittedAt: application.createdAt,
       message:
-        "Your registration application has been submitted successfully. Our administration team will review your information. You will receive an email once your application is approved.",
+        "Your email has been successfully verified and your registration application has been submitted. Our administration team will review your application. You will receive your login credentials by email once your account is approved.",
     },
     { status: 201 }
   );

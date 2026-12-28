@@ -9,6 +9,10 @@ import { Payment } from "@/models/Payment";
 import { Expense } from "@/models/Expense";
 import { MaintenanceRequest } from "@/models/MaintenanceRequest";
 import { PaymentVerification } from "@/models/PaymentVerification";
+import { Organization } from "@/models/Organization";
+import { MarketplaceListing } from "@/models/MarketplaceListing";
+import { ListingInquiry } from "@/models/ListingInquiry";
+import { ListingVisitRequest } from "@/models/ListingVisitRequest";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +47,11 @@ export async function GET(req: Request) {
     recentPayments,
     propertyAgg,
     propertiesList,
+    orgDoc,
+    newInquiries,
+    pendingVisits,
+    correctionListings,
+    publishedListings,
   ] = await Promise.all([
     Property.countDocuments({ organizationId: orgId, ...propertyDocFilter }),
     Tenant.aggregate([
@@ -93,6 +102,14 @@ export async function GET(req: Request) {
       },
     ]),
     Property.find({ organizationId: orgId }).select("name").sort({ name: 1 }).lean(),
+    Organization.findById(orgId).select("name plan subscriptionStatus subscriptionEndsAt").lean(),
+    ListingInquiry.countDocuments({ organizationId: orgId, status: "NEW" }),
+    ListingVisitRequest.countDocuments({ organizationId: orgId, status: "PENDING" }),
+    MarketplaceListing.countDocuments({
+      organizationId: orgId,
+      listingStatus: { $in: ["CORRECTION_REQUIRED", "REJECTED"] },
+    }),
+    MarketplaceListing.countDocuments({ organizationId: orgId, listingStatus: "PUBLISHED" }),
   ]);
 
   const totalUnits = propertyAgg[0]?.totalUnits ?? 0;
@@ -105,8 +122,24 @@ export async function GET(req: Request) {
   const totalPaid = invoiceAgg[0]?.totalPaid ?? 0;
   const outstandingRent = Math.max(0, totalBilled - totalPaid);
 
+  const attention: Array<{ label: string; count: number; href: string; tone: "danger" | "warning" | "info" }> = [];
+  if (overdueCount > 0) attention.push({ label: "Overdue rent invoices", count: overdueCount, href: "/dashboard/collections", tone: "danger" });
+  if (pendingVerifications > 0) attention.push({ label: "Pending payment proofs", count: pendingVerifications, href: "/dashboard/payments/verifications", tone: "warning" });
+  if (pendingMaintenance > 0) attention.push({ label: "Open maintenance requests", count: pendingMaintenance, href: "/dashboard/maintenance", tone: "warning" });
+  if (newInquiries > 0) attention.push({ label: "New marketplace inquiries", count: newInquiries, href: "/dashboard/marketplace", tone: "info" });
+  if (pendingVisits > 0) attention.push({ label: "Pending visit requests", count: pendingVisits, href: "/dashboard/marketplace", tone: "info" });
+  if (correctionListings > 0) attention.push({ label: "Listings needing attention", count: correctionListings, href: "/dashboard/marketplace", tone: "danger" });
+
   return NextResponse.json(
     {
+      profile: {
+        ownerName: session.name,
+        email: session.email,
+        organizationName: orgDoc?.name || "Your Rental Business",
+        plan: orgDoc?.plan || "FREE",
+        subscriptionStatus: orgDoc?.subscriptionStatus || "ACTIVE",
+        trialEndsAt: orgDoc?.subscriptionEndsAt || null,
+      },
       kpis: {
         properties: propertyCount,
         totalUnits,
@@ -122,8 +155,12 @@ export async function GET(req: Request) {
         depositsHeld: tenantAgg[0]?.depositsHeld ?? 0,
         pendingVerifications,
         pendingMaintenance,
+        newInquiries,
+        pendingVisits,
+        publishedListings,
         occupancyRate: totalUnits > 0 ? Number(((occupiedUnits / totalUnits) * 100).toFixed(1)) : 0,
       },
+      attention,
       recentPayments,
       propertiesList,
       chart: [
