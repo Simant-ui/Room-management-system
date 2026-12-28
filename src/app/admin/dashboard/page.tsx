@@ -10,9 +10,6 @@ import {
   ShieldAlert,
   LifeBuoy,
   Wrench,
-  Activity,
-  Database,
-  Server,
 } from "lucide-react";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import { SuperAdminShell } from "@/components/SuperAdminShell";
@@ -102,7 +99,7 @@ export default function AdminDashboardPage() {
   return (
     <SuperAdminShell
       title="Platform Executive Dashboard"
-      subtitle="Live platform aggregations across all organizations, properties, users, and infrastructure."
+      subtitle="Live platform aggregations across all organizations, properties, and users."
     >
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {kpiCards.map((c) => (
@@ -118,37 +115,6 @@ export default function AdminDashboardPage() {
           </div>
         ))}
       </div>
-
-      {data && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="rounded-xl border bg-card p-5 shadow-sm flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground uppercase">MongoDB Status</p>
-              <p className="text-lg font-bold">{data.health.mongodb.ok ? "Healthy" : "Offline"}</p>
-              <p className="text-xs text-muted-foreground">{data.health.mongodb.latencyMs}ms latency</p>
-            </div>
-            <Database className="w-7 h-7 text-primary" />
-          </div>
-          <div className="rounded-xl border bg-card p-5 shadow-sm flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground uppercase">Redis Status</p>
-              <p className="text-lg font-bold">{data.health.redis.ok ? "Healthy" : "Offline"}</p>
-              <p className="text-xs text-muted-foreground">{data.health.redis.latencyMs}ms latency</p>
-            </div>
-            <Activity className="w-7 h-7 text-primary" />
-          </div>
-          <div className="rounded-xl border bg-card p-5 shadow-sm flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground uppercase">Server Memory</p>
-              <p className="text-lg font-bold">{data.health.memoryUsagePercent}%</p>
-              <p className="text-xs text-muted-foreground">
-                {data.health.usedMemoryMb} MB / {data.health.totalMemoryMb} MB ({data.health.cpus} vCPU)
-              </p>
-            </div>
-            <Server className="w-7 h-7 text-primary" />
-          </div>
-        </div>
-      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 rounded-xl border bg-card p-6 shadow-sm">
