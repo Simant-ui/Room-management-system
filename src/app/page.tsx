@@ -1,3 +1,4 @@
+import { BrandLogo } from "@/components/BrandLogo";
 import Link from "next/link";
 import {
   Building2,
@@ -395,9 +396,7 @@ export default function HomePage() {
         <div className="max-w-7xl mx-auto px-5 py-14 grid grid-cols-2 md:grid-cols-4 gap-8 text-sm">
           <div className="col-span-2 md:col-span-1 space-y-3">
             <Link href="/" className="flex items-center gap-2 font-bold text-lg text-[#101828]">
-              <span className="w-8 h-8 rounded-lg bg-[#0F766E] flex items-center justify-center">
-                <Building2 className="w-4 h-4 text-white" />
-              </span>
+              <BrandLogo size={32} />
               RentSathi
             </Link>
             <p className="text-xs text-[#64748B] leading-relaxed">

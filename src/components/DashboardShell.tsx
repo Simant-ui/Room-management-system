@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandLogo } from "@/components/BrandLogo";
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -209,9 +210,7 @@ export function DashboardShell({
     <div className="flex flex-col h-full bg-white dark:bg-slate-900 text-[#334155] dark:text-slate-200 border-r border-[#E2E8F0] dark:border-slate-800 select-none">
       <div className="h-16 px-4 flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800">
         <Link href="/dashboard" className="flex items-center gap-2.5 font-bold text-[#101828] dark:text-white tracking-tight">
-          <span className="w-8 h-8 rounded-lg bg-[#0F766E] flex items-center justify-center shrink-0">
-            <Building2 className="w-4 h-4 text-white" />
-          </span>
+          <BrandLogo size={32} />
           {!collapsed && (
             <div className="leading-tight">
               <span className="text-base block">RentSathi</span>

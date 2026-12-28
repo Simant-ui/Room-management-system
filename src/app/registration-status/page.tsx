@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { BrandLogo } from "@/components/BrandLogo";
 import Link from "next/link";
-import { CheckCircle2, Building2 } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 
 interface SubmittedApp {
   applicationNumber: string;
@@ -25,9 +26,7 @@ export default function RegistrationStatusPage() {
     <div className="min-h-screen flex items-center justify-center p-6 bg-[#F8FAFC]">
       <div className="w-full max-w-lg rounded-2xl border border-[#E2E8F0] bg-white p-8 shadow-sm text-center space-y-5">
         <div className="inline-flex items-center gap-2 font-bold text-lg text-[#101828]">
-          <span className="w-8 h-8 rounded-lg bg-[#0F766E] flex items-center justify-center">
-            <Building2 className="w-4 h-4 text-white" />
-          </span>
+          <BrandLogo size={32} />
           RentSathi
         </div>
 

@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ShieldCheck, Eye, EyeOff, Lock } from "lucide-react";
+import { BrandLogo } from "@/components/BrandLogo";
+import { Eye, EyeOff, Lock } from "lucide-react";
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -53,9 +54,7 @@ export default function AdminLoginPage() {
     <div className="min-h-screen flex items-center justify-center p-6 bg-[#0F172A]">
       <div className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 text-white p-8 shadow-2xl space-y-6">
         <div className="flex items-center gap-3">
-          <span className="w-10 h-10 rounded-xl bg-[#0F766E] flex items-center justify-center">
-            <ShieldCheck className="w-5 h-5 text-white" />
-          </span>
+          <BrandLogo size={40} />
           <div>
             <h1 className="text-xl font-bold tracking-tight">Super Admin Login</h1>
             <p className="text-xs text-slate-400">RentSathi Restricted Control Panel</p>

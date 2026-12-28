@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Building2, Menu, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
+import { BrandLogo } from "@/components/BrandLogo";
 
 const NAV_LINKS = [
   { href: "/#features", label: "Features" },
@@ -21,9 +22,7 @@ export function PublicHeader() {
     <header className="sticky top-0 z-40 border-b border-[#E2E8F0] bg-white/95 backdrop-blur">
       <div className="max-w-7xl mx-auto px-5 h-16 flex items-center justify-between gap-4">
         <Link href="/" className="flex items-center gap-2.5 font-bold text-xl text-[#0F172A] tracking-tight shrink-0">
-          <span className="w-9 h-9 rounded-xl bg-[#0F766E] flex items-center justify-center shadow-sm">
-            <Building2 className="w-5 h-5 text-white" />
-          </span>
+          <BrandLogo size={36} />
           RentSathi
         </Link>
 

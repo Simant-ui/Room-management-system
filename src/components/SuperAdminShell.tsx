@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandLogo } from "@/components/BrandLogo";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -98,10 +99,8 @@ export function SuperAdminShell({
   const sidebar = (
     <div className="flex flex-col h-full bg-[#0F172A] text-slate-200 select-none">
       <div className="h-16 px-4 flex items-center justify-between border-b border-slate-800">
-        <Link href="/admin" className="flex items-center gap-2.5 font-bold text-white tracking-tight">
-          <span className="w-8 h-8 rounded-lg bg-[#0F766E] flex items-center justify-center shrink-0">
-            <ShieldCheck className="w-4 h-4 text-white" />
-          </span>
+        <Link href="/admin/dashboard" className="flex items-center gap-2.5 font-bold text-white tracking-tight">
+          <BrandLogo size={32} />
           {!collapsed && <span className="text-base">RentSathi Admin</span>}
         </Link>
         <button

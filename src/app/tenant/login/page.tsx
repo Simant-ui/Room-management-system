@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { BrandLogo } from "@/components/BrandLogo";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Users, Eye, EyeOff, Building2 } from "lucide-react";
+import { Users, Eye, EyeOff } from "lucide-react";
 
 export default function TenantLoginPage() {
   const router = useRouter();
@@ -45,9 +46,7 @@ export default function TenantLoginPage() {
     <div className="min-h-screen flex items-center justify-center p-6 bg-[#F8FAFC]">
       <div className="w-full max-w-md rounded-2xl border border-[#E2E8F0] bg-white p-8 shadow-sm space-y-5">
         <Link href="/" className="flex items-center gap-2.5 font-bold text-xl text-[#0F172A]">
-          <span className="w-9 h-9 rounded-xl bg-[#0F766E] flex items-center justify-center">
-            <Building2 className="w-5 h-5 text-white" />
-          </span>
+          <BrandLogo size={36} />
           RentSathi
         </Link>
 
