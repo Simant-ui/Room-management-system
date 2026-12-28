@@ -14,7 +14,7 @@ export function RentCalculator() {
   const [water, setWater] = useState(500);
   const [internet, setInternet] = useState(1000);
   const [garbage, setGarbage] = useState(300);
-  const [parking, setParking] = useState(0);
+  const parking = 0;
   const [discount, setDiscount] = useState(0);
 
   const invalidReading = currReading < prevReading;

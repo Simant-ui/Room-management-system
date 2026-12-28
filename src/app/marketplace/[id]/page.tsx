@@ -7,7 +7,6 @@ import { PublicHeader } from "@/components/PublicHeader";
 import {
   MapPin,
   BedDouble,
-  Bath,
   Building2,
   ShieldCheck,
   ArrowLeft,
